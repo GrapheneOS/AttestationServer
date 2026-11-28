@@ -89,7 +89,7 @@ class Maintenance implements Runnable {
                 Thread.sleep(WAIT_MS);
             }
         } catch (final InterruptedException e) {
-            return;
+            Thread.currentThread().interrupt();
         } catch (final SQLiteException e) {
             logger.log(CRIT, "database error, cannot set up Maintenance thread", e);
         }

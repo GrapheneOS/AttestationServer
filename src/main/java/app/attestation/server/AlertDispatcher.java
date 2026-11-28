@@ -49,7 +49,7 @@ class AlertDispatcher implements Runnable {
                 logger.info("dispatching alerts completed");
             }
         } catch (final InterruptedException e) {
-            return;
+            Thread.currentThread().interrupt();
         } catch (final SQLiteException e) {
             logger.log(CRIT, "database error, cannot set up AlertDispatcher thread", e);
         }
