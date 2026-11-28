@@ -9,7 +9,6 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.google.common.io.BaseEncoding;
 import com.google.common.primitives.Bytes;
-import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.EncodeHintType;
 import com.google.zxing.WriterException;
@@ -343,7 +342,7 @@ class AttestationServer {
             System.exit(1);
         }
 
-        final ThreadFactory httpThreads = new ThreadFactoryBuilder().setNameFormat("HTTP %d").build();
+        final ThreadFactory httpThreads = Thread.ofPlatform().name("HTTP ", 0).factory();
         final ThreadPoolExecutor executor = new ThreadPoolExecutor(32, 32, 0, TimeUnit.SECONDS,
                 new LinkedBlockingQueue<Runnable>(1024),
                 worker -> httpThreads.newThread(databaseWorker(worker)));
