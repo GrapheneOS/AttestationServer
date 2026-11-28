@@ -55,6 +55,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.ConsoleHandler;
@@ -121,6 +122,19 @@ class AttestationServer {
     }
 
     private static final ThreadLocal<SQLiteConnection> localAttestationConn = new ThreadLocal<>();
+
+    private static Runnable databaseWorker(final Runnable worker) {
+        return () -> {
+            try {
+                worker.run();
+            } finally {
+                final SQLiteConnection conn = localAttestationConn.get();
+                if (conn != null) {
+                    conn.close();
+                }
+            }
+        };
+    }
 
     static SQLiteConnection getLocalAttestationConn() throws SQLiteException {
         SQLiteConnection conn = localAttestationConn.get();
@@ -327,9 +341,10 @@ class AttestationServer {
             System.exit(1);
         }
 
+        final ThreadFactory httpThreads = new ThreadFactoryBuilder().setNameFormat("HTTP %d").build();
         final ThreadPoolExecutor executor = new ThreadPoolExecutor(32, 32, 0, TimeUnit.SECONDS,
                 new LinkedBlockingQueue<Runnable>(1024),
-                new ThreadFactoryBuilder().setNameFormat("HTTP %d").build());
+                worker -> httpThreads.newThread(databaseWorker(worker)));
 
         System.setProperty("sun.net.httpserver.idleInterval", "65");
         System.setProperty("sun.net.httpserver.nodelay", "true");
