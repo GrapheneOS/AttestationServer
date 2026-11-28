@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
-import java.security.GeneralSecurityException;
 import java.security.cert.Certificate;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -27,7 +26,6 @@ import static app.attestation.server.TestDatabases.queryStrings;
 import static app.attestation.server.TestDatabases.with;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DevicesTest {
@@ -271,8 +269,8 @@ class DevicesTest {
 
         assertEquals(descending.subList(5, 25), ids(AttestationServer.getAttestationHistoryJson(conn,
                 hex(FINGERPRINT), alice, descending.get(5))));
-        assertThrows(GeneralSecurityException.class, () -> AttestationServer.getAttestationHistoryJson(conn,
-                hex(FINGERPRINT), alice, ids.getFirst() - 1));
+        assertTrue(AttestationServer.getAttestationHistoryJson(conn, hex(FINGERPRINT), alice,
+                ids.getFirst() - 1).isEmpty());
     }
 
     @Test
@@ -280,10 +278,8 @@ class DevicesTest {
         insert(conn, "Devices", fullDevice(alice));
         insert(conn, "Attestations", attestation(FINGERPRINT, 10_000));
 
-        assertThrows(GeneralSecurityException.class, () -> AttestationServer.getAttestationHistoryJson(conn,
-                hex(FINGERPRINT), bob, Long.MAX_VALUE));
-        assertThrows(GeneralSecurityException.class, () -> AttestationServer.getAttestationHistoryJson(conn,
-                hex(bytes(0xb)), alice, Long.MAX_VALUE));
+        assertTrue(AttestationServer.getAttestationHistoryJson(conn, hex(FINGERPRINT), bob, Long.MAX_VALUE).isEmpty());
+        assertTrue(AttestationServer.getAttestationHistoryJson(conn, hex(bytes(0xb)), alice, Long.MAX_VALUE).isEmpty());
         assertEquals(1, AttestationServer.getAttestationHistoryJson(conn, hex(FINGERPRINT), alice,
                 Long.MAX_VALUE).size());
     }

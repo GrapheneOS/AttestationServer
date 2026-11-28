@@ -1227,7 +1227,7 @@ class AttestationServer {
                     return;
                 }
                 writeAttestationHistoryJson(exchange, fingerprint, account, offsetId);
-            } catch (final ClassCastException | JsonException | NullPointerException | NumberFormatException | GeneralSecurityException e) {
+            } catch (final ClassCastException | JsonException | NullPointerException | NumberFormatException e) {
                 logger.log(Level.WARNING, "invalid request", e);
                 exchange.sendResponseHeaders(400, -1);
             }
@@ -1236,7 +1236,7 @@ class AttestationServer {
 
     private static void writeAttestationHistoryJson(final HttpExchange exchange, final String deviceFingerprint,
             final Account userAccount, final long offsetId)
-            throws IOException, SQLiteException, GeneralSecurityException {
+            throws IOException, SQLiteException {
         final JsonArray attestations = getAttestationHistoryJson(getLocalAttestationConn(), deviceFingerprint,
                 userAccount.userId, offsetId);
         exchange.getResponseHeaders().set("Content-Type", "application/json");
@@ -1248,10 +1248,9 @@ class AttestationServer {
     }
 
     static JsonArray getAttestationHistoryJson(final SQLiteConnection conn, final String deviceFingerprint,
-            final long userId, final long offsetId) throws SQLiteException, GeneralSecurityException {
+            final long userId, final long offsetId) throws SQLiteException {
         final JsonArrayBuilder attestations = Json.createArrayBuilder();
         final byte[] fingerprint = BaseEncoding.base16().decode(deviceFingerprint);
-        int rowCount = 0;
         try (final SQLiteStatement history = conn.prepare("""
                 SELECT
                     id,
@@ -1332,12 +1331,7 @@ class AttestationServer {
                     }
                 }
                 attestations.add(attestation);
-                rowCount += 1;
             }
-        }
-        if (rowCount == 0) {
-            throw new GeneralSecurityException("found no attestation history for userId: " + userId +
-                    ", fingerprint: " + deviceFingerprint);
         }
         return attestations.build();
     }

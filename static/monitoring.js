@@ -217,6 +217,9 @@ function fetchHistory(parent, nextOffset, hasPogoPins) {
         }
         return response.json();
     }).then(attestations => {
+        if (attestations.length === 0) {
+            return;
+        }
         for (const attestation of attestations) {
             parent.appendChild(create("h4", new Date(attestation.time)));
 
