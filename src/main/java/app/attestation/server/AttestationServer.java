@@ -106,17 +106,16 @@ class AttestationServer {
             .build();
 
     static SQLiteConnection open(final File db) throws SQLiteException {
-        final SQLiteConnection conn = new SQLiteConnection(db);
-        conn.open();
+        final SQLiteConnection conn = new SQLiteConnection(db).open();
         try {
             conn.setBusyTimeout(BUSY_TIMEOUT);
             conn.exec("PRAGMA foreign_keys = ON");
             conn.exec("PRAGMA journal_mode = WAL");
             conn.exec("PRAGMA trusted_schema = OFF");
             conn.exec("PRAGMA mmap_size = " + MMAP_SIZE);
-        } catch (final Exception e) {
+        } catch (final Throwable t) {
             conn.close();
-            throw e;
+            throw t;
         }
         return conn;
     }
