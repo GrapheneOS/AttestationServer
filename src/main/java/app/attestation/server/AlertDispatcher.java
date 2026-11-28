@@ -60,20 +60,84 @@ class AlertDispatcher implements Runnable {
     }
 
     void dispatch(final SQLiteConnection conn, final long now) throws SQLiteException {
+        final int emailLocal;
+        final String emailUsername;
+        final String emailPassword;
+        final String emailHost;
+        final String emailPort;
+        final String emailFrom;
         try (final SQLiteStatement selectConfiguration = conn.prepare("""
-                    SELECT
-                    (SELECT value FROM Configuration WHERE key = 'emailLocal'),
-                    (SELECT value FROM Configuration WHERE key = 'emailUsername'),
-                    (SELECT value FROM Configuration WHERE key = 'emailPassword'),
-                    (SELECT value FROM Configuration WHERE key = 'emailHost'),
-                    (SELECT value FROM Configuration WHERE key = 'emailPort'),
-                    (SELECT value FROM Configuration WHERE key = 'emailFrom')""");
-                final SQLiteStatement selectAccountsForExpiryAlert = conn.prepare("""
-                    SELECT userId, username, alertDelay FROM Accounts
-                    WHERE (SELECT 1 FROM Devices WHERE userId = Accounts.userID
-                        AND verifiedTimeLast < ? - alertDelay * 1000 AND deletionTime is NULL
-                        AND (expiredTimeLast IS NULL OR expiredTimeLast < ?))""");
-                final SQLiteStatement selectExpired = conn.prepare("""
+                SELECT
+                (SELECT value FROM Configuration WHERE key = 'emailLocal'),
+                (SELECT value FROM Configuration WHERE key = 'emailUsername'),
+                (SELECT value FROM Configuration WHERE key = 'emailPassword'),
+                (SELECT value FROM Configuration WHERE key = 'emailHost'),
+                (SELECT value FROM Configuration WHERE key = 'emailPort'),
+                (SELECT value FROM Configuration WHERE key = 'emailFrom')""")) {
+            selectConfiguration.step();
+            emailLocal = selectConfiguration.columnInt(0);
+            emailUsername = selectConfiguration.columnString(1);
+            emailPassword = selectConfiguration.columnString(2);
+            emailHost = selectConfiguration.columnString(3);
+            emailPort = selectConfiguration.columnString(4);
+            emailFrom = selectConfiguration.columnString(5);
+        }
+
+        final Session session;
+        if (emailLocal == 1) {
+            if (emailFrom == null) {
+                logger.warning("missing configuration for sending alert emails");
+                return;
+            }
+            final Properties props = new Properties();
+            props.put("mail.from", emailFrom);
+            props.put("mail.smtp.connectiontimeout", Integer.toString(TIMEOUT_MS));
+            props.put("mail.smtp.timeout", Integer.toString(TIMEOUT_MS));
+            props.put("mail.smtp.writetimeout", Integer.toString(TIMEOUT_MS));
+            session = Session.getInstance(props);
+        } else {
+            if (emailUsername == null || emailPassword == null || emailHost == null || emailPort == null || emailFrom == null) {
+                logger.warning("missing configuration for sending alert emails");
+                return;
+            }
+
+            final Properties props = new Properties();
+            props.put("mail.from", emailFrom);
+            props.put("mail.transport.protocol.rfc822", "smtps");
+            props.put("mail.smtps.auth", true);
+            props.put("mail.smtps.host", emailHost);
+            props.put("mail.smtps.port", emailPort);
+            props.put("mail.smtps.ssl.checkserveridentity", true);
+            props.put("mail.smtps.ssl.protocols", "TLSv1.3");
+            props.put("mail.smtps.connectiontimeout", Integer.toString(TIMEOUT_MS));
+            props.put("mail.smtps.timeout", Integer.toString(TIMEOUT_MS));
+            props.put("mail.smtps.writetimeout", Integer.toString(TIMEOUT_MS));
+
+            session = Session.getInstance(props,
+                    new jakarta.mail.Authenticator() {
+                        protected PasswordAuthentication getPasswordAuthentication() {
+                            return new PasswordAuthentication(emailUsername, emailPassword);
+                        }
+                    });
+        }
+
+        final ArrayList<Account> accountsForExpiryAlert = new ArrayList<>();
+        try (final SQLiteStatement selectAccountsForExpiryAlert = conn.prepare("""
+                SELECT userId, username, alertDelay FROM Accounts
+                WHERE (SELECT 1 FROM Devices WHERE userId = Accounts.userID
+                    AND verifiedTimeLast < ? - alertDelay * 1000 AND deletionTime is NULL
+                    AND (expiredTimeLast IS NULL OR expiredTimeLast < ?))""")) {
+            selectAccountsForExpiryAlert.bind(1, now);
+            selectAccountsForExpiryAlert.bind(2, now - ALERT_THROTTLE_MS);
+            while (selectAccountsForExpiryAlert.step()) {
+                accountsForExpiryAlert.add(new Account(
+                        selectAccountsForExpiryAlert.columnLong(0),
+                        selectAccountsForExpiryAlert.columnString(1),
+                        selectAccountsForExpiryAlert.columnInt(2)));
+            }
+        }
+
+        try (final SQLiteStatement selectExpired = conn.prepare("""
                     SELECT fingerprint FROM Devices
                     WHERE userId = ? AND verifiedTimeLast < ? AND deletionTime IS NULL""");
                 final SQLiteStatement updateExpired = conn.prepare(
@@ -82,116 +146,40 @@ class AlertDispatcher implements Runnable {
                     SELECT fingerprint FROM Devices
                     WHERE userId = ? AND failureAlertTime < failureTimeLast AND deletionTime IS NULL""");
                 final SQLiteStatement selectEmails = conn.prepare("SELECT address FROM EmailAddresses WHERE userId = ?")) {
-            final int emailLocal;
-            final String emailUsername;
-            final String emailPassword;
-            final String emailHost;
-            final String emailPort;
-            final String emailFrom;
-            try {
-                selectConfiguration.step();
-                emailLocal = selectConfiguration.columnInt(0);
-                emailUsername = selectConfiguration.columnString(1);
-                emailPassword = selectConfiguration.columnString(2);
-                emailHost = selectConfiguration.columnString(3);
-                emailPort = selectConfiguration.columnString(4);
-                emailFrom = selectConfiguration.columnString(5);
-            } finally {
-                selectConfiguration.reset();
-            }
-
-            final Session session;
-            if (emailLocal == 1) {
-                if (emailFrom == null) {
-                    logger.warning("missing configuration for sending alert emails");
-                    return;
-                }
-                final Properties props = new Properties();
-                props.put("mail.from", emailFrom);
-                props.put("mail.smtp.connectiontimeout", Integer.toString(TIMEOUT_MS));
-                props.put("mail.smtp.timeout", Integer.toString(TIMEOUT_MS));
-                props.put("mail.smtp.writetimeout", Integer.toString(TIMEOUT_MS));
-                session = Session.getInstance(props);
-            } else {
-                if (emailUsername == null || emailPassword == null || emailHost == null || emailPort == null || emailFrom == null) {
-                    logger.warning("missing configuration for sending alert emails");
-                    return;
-                }
-
-                final Properties props = new Properties();
-                props.put("mail.from", emailFrom);
-                props.put("mail.transport.protocol.rfc822", "smtps");
-                props.put("mail.smtps.auth", true);
-                props.put("mail.smtps.host", emailHost);
-                props.put("mail.smtps.port", emailPort);
-                props.put("mail.smtps.ssl.checkserveridentity", true);
-                props.put("mail.smtps.ssl.protocols", "TLSv1.3");
-                props.put("mail.smtps.connectiontimeout", Integer.toString(TIMEOUT_MS));
-                props.put("mail.smtps.timeout", Integer.toString(TIMEOUT_MS));
-                props.put("mail.smtps.writetimeout", Integer.toString(TIMEOUT_MS));
-
-                session = Session.getInstance(props,
-                        new jakarta.mail.Authenticator() {
-                            protected PasswordAuthentication getPasswordAuthentication() {
-                                return new PasswordAuthentication(emailUsername, emailPassword);
-                            }
-                        });
-            }
-
-            final ArrayList<Account> accountsForExpiryAlert = new ArrayList<>();
-            try {
-                selectAccountsForExpiryAlert.bind(1, now);
-                selectAccountsForExpiryAlert.bind(2, now - ALERT_THROTTLE_MS);
-                while (selectAccountsForExpiryAlert.step()) {
-                    accountsForExpiryAlert.add(new Account(
-                            selectAccountsForExpiryAlert.columnLong(0),
-                            selectAccountsForExpiryAlert.columnString(1),
-                            selectAccountsForExpiryAlert.columnInt(2)));
-                }
-            } finally {
-                selectAccountsForExpiryAlert.reset();
-            }
-
             for (final Account account : accountsForExpiryAlert) {
                 final ArrayList<byte[]> expiredFingerprints = new ArrayList<>();
                 final StringBuilder expired = new StringBuilder();
-                try {
-                    selectExpired.bind(1, account.userId);
-                    selectExpired.bind(2, now - account.alertDelay * 1000);
-                    while (selectExpired.step()) {
-                        final byte[] fingerprint = selectExpired.columnBlob(0);
-                        expiredFingerprints.add(fingerprint);
+                selectExpired.bind(1, account.userId);
+                selectExpired.bind(2, now - account.alertDelay * 1000);
+                while (selectExpired.step()) {
+                    final byte[] fingerprint = selectExpired.columnBlob(0);
+                    expiredFingerprints.add(fingerprint);
 
-                        expired.append("* ");
+                    expired.append("* ");
 
-                        final String encoded = BaseEncoding.base16().encode(fingerprint);
+                    final String encoded = BaseEncoding.base16().encode(fingerprint);
 
-                        for (int i = 0; i < encoded.length(); i += FINGERPRINT_SPLIT_INTERVAL) {
-                            expired.append(encoded, i, Math.min(encoded.length(), i + FINGERPRINT_SPLIT_INTERVAL));
-                            if (i + FINGERPRINT_SPLIT_INTERVAL < encoded.length()) {
-                                expired.append("-");
-                            }
+                    for (int i = 0; i < encoded.length(); i += FINGERPRINT_SPLIT_INTERVAL) {
+                        expired.append(encoded, i, Math.min(encoded.length(), i + FINGERPRINT_SPLIT_INTERVAL));
+                        if (i + FINGERPRINT_SPLIT_INTERVAL < encoded.length()) {
+                            expired.append("-");
                         }
-
-                        expired.append("\n");
                     }
-                } finally {
-                    selectExpired.reset();
+
+                    expired.append("\n");
                 }
+                selectExpired.reset();
 
                 if (expiredFingerprints.isEmpty()) {
                     continue;
                 }
 
                 final ArrayList<String> addresses = new ArrayList<>();
-                try {
-                    selectEmails.bind(1, account.userId);
-                    while (selectEmails.step()) {
-                        addresses.add(selectEmails.columnString(0));
-                    }
-                } finally {
-                    selectEmails.reset();
+                selectEmails.bind(1, account.userId);
+                while (selectEmails.step()) {
+                    addresses.add(selectEmails.columnString(0));
                 }
+                selectEmails.reset();
 
                 for (final String address : addresses) {
                     logger.info("sending expiry email to " + address + " for account " + account.userId);
@@ -211,13 +199,10 @@ class AlertDispatcher implements Runnable {
                         send(message);
 
                         for (final byte[] fingerprint : expiredFingerprints) {
-                            try {
-                                updateExpired.bind(1, now);
-                                updateExpired.bind(2, fingerprint);
-                                updateExpired.step();
-                            } finally {
-                                updateExpired.reset();
-                            }
+                            updateExpired.bind(1, now);
+                            updateExpired.bind(2, fingerprint);
+                            updateExpired.step();
+                            updateExpired.reset();
                         }
                     } catch (final MessagingException | UnsupportedEncodingException e) {
                         logger.log(Level.WARNING, "email error", e);
@@ -229,30 +214,24 @@ class AlertDispatcher implements Runnable {
 
             for (final Account account : accountsForFailureAlert) {
                 final StringBuilder failed = new StringBuilder();
-                try {
-                    selectFailed.bind(1, account.userId);
-                    while (selectFailed.step()) {
-                        final byte[] fingerprint = selectFailed.columnBlob(0);
-                        final String encoded = BaseEncoding.base16().encode(fingerprint);
-                        failed.append("* ").append(encoded).append("\n");
-                    }
-                } finally {
-                    selectFailed.reset();
+                selectFailed.bind(1, account.userId);
+                while (selectFailed.step()) {
+                    final byte[] fingerprint = selectFailed.columnBlob(0);
+                    final String encoded = BaseEncoding.base16().encode(fingerprint);
+                    failed.append("* ").append(encoded).append("\n");
                 }
+                selectFailed.reset();
 
                 if (failed.length() == 0) {
                     continue;
                 }
 
                 final ArrayList<String> addresses = new ArrayList<>();
-                try {
-                    selectEmails.bind(1, account.userId);
-                    while (selectEmails.step()) {
-                        addresses.add(selectEmails.columnString(0));
-                    }
-                } finally {
-                    selectEmails.reset();
+                selectEmails.bind(1, account.userId);
+                while (selectEmails.step()) {
+                    addresses.add(selectEmails.columnString(0));
                 }
+                selectEmails.reset();
 
                 for (final String address : addresses) {
                     logger.info("sending failure email to " + address + " for account " + account.userId);
