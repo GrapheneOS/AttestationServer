@@ -115,7 +115,7 @@ class AttestationServer {
             conn.exec("PRAGMA trusted_schema = OFF");
             conn.exec("PRAGMA mmap_size = " + MMAP_SIZE);
         } catch (final Exception e) {
-            conn.dispose();
+            conn.close();
             throw e;
         }
         return conn;

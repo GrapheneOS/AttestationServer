@@ -51,7 +51,7 @@ class SQLiteConnectionTest {
 
     private long memoryUsedAfterWarmUp() throws SQLiteException {
         try (final SQLiteConnection conn = new SQLiteConnection(file()).open()) {
-            conn.prepare("SELECT 1").dispose();
+            conn.prepare("SELECT 1").close();
         }
         return memoryUsed();
     }
@@ -100,15 +100,14 @@ class SQLiteConnectionTest {
         assertEquals(SQLITE_MISUSE, assertThrowsOnOtherThread(SQLiteException.class, conn::open).getErrorCode());
         assertSame(conn, conn.open());
         assertCode(SQLITE_MISUSE, conn::open);
-        conn.dispose();
-        conn.dispose();
+        conn.close();
         conn.close();
         assertCode(SQLITE_MISUSE, () -> conn.exec("SELECT 1"));
         assertCode(SQLITE_MISUSE, conn::getAutoCommit);
         assertCode(SQLITE_MISUSE, conn::open);
 
         final SQLiteConnection unopened = new SQLiteConnection(file());
-        unopened.dispose();
+        unopened.close();
         assertCode(SQLITE_MISUSE, unopened::open);
     }
 
@@ -120,11 +119,11 @@ class SQLiteConnectionTest {
         assertEquals(SQLITE_CANTOPEN, e.getErrorCode() & 0xff, e.getMessage());
         assertTrue(e.getMessage().contains(dir.toString()), e.getMessage());
         assertEquals(before, memoryUsed());
-        conn.dispose();
+        conn.close();
     }
 
     @Test
-    void disposeFinalizesOutstandingStatements() throws SQLiteException {
+    void closeFinalizesOutstandingStatements() throws SQLiteException {
         final long before = memoryUsedAfterWarmUp();
         final SQLiteConnection conn = new SQLiteConnection(file()).open();
         conn.exec("CREATE TABLE t (x INTEGER); INSERT INTO t VALUES (1), (2)");
@@ -132,12 +131,12 @@ class SQLiteConnectionTest {
         assertTrue(stepped.step());
         final SQLiteStatement idle = conn.prepare("SELECT ?");
         idle.bind(1, "value");
-        conn.dispose();
+        conn.close();
         assertEquals(before, memoryUsed());
         assertCode(SQLITE_MISUSE, stepped::step);
         assertCode(SQLITE_MISUSE, () -> idle.bind(1, 1));
-        stepped.dispose();
-        idle.dispose();
+        stepped.close();
+        idle.close();
     }
 
     @Test
@@ -253,7 +252,6 @@ class SQLiteConnectionTest {
                 assertEquals(SQLITE_MISUSE,
                         assertThrowsOnOtherThread(SQLiteException.class, executable).getErrorCode());
             }
-            assertThrowsOnOtherThread(IllegalStateException.class, conn::dispose);
             assertThrowsOnOtherThread(IllegalStateException.class, conn::close);
             conn.exec("SELECT 1");
         }

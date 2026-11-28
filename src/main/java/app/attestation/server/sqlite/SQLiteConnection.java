@@ -24,7 +24,7 @@ public final class SQLiteConnection implements AutoCloseable {
     private final Thread owner = Thread.currentThread();
     private final Set<SQLiteStatement> statements = Collections.newSetFromMap(new IdentityHashMap<>());
     private sqlite3 db;
-    private boolean disposed;
+    private boolean closed;
 
     public SQLiteConnection(final File file) {
         this.file = Objects.requireNonNull(file);
@@ -32,7 +32,7 @@ public final class SQLiteConnection implements AutoCloseable {
 
     public SQLiteConnection open() throws SQLiteException {
         checkThread();
-        if (db != null || disposed) {
+        if (db != null || closed) {
             throw new SQLiteException(SQLITE_MISUSE, "connection already opened (" + file + ")");
         }
         final OutputPointer.sqlite3 out = new OutputPointer.sqlite3();
@@ -94,22 +94,18 @@ public final class SQLiteConnection implements AutoCloseable {
         return CApi.sqlite3_get_autocommit(handle());
     }
 
-    public void dispose() {
-        checkDisposeThread();
-        disposed = true;
+    @Override
+    public void close() {
+        checkCloseThread();
+        closed = true;
         if (db == null) {
             return;
         }
         for (final SQLiteStatement statement : new ArrayList<>(statements)) {
-            statement.dispose();
+            statement.close();
         }
         CApi.sqlite3_close_v2(db);
         db = null;
-    }
-
-    @Override
-    public void close() {
-        dispose();
     }
 
     void checkThread() throws SQLiteException {
@@ -122,7 +118,7 @@ public final class SQLiteConnection implements AutoCloseable {
     sqlite3 handle() throws SQLiteException {
         checkThread();
         if (db == null) {
-            throw new SQLiteException(SQLITE_MISUSE, (disposed ? "connection disposed" : "connection not opened")
+            throw new SQLiteException(SQLITE_MISUSE, (closed ? "connection closed" : "connection not opened")
                     + " (" + file + ")");
         }
         return db;
@@ -136,9 +132,9 @@ public final class SQLiteConnection implements AutoCloseable {
         return new SQLiteException(rc, CApi.sqlite3_errmsg(db) + " (" + sql + ")");
     }
 
-    void checkDisposeThread() {
+    void checkCloseThread() {
         if (Thread.currentThread() != owner) {
-            throw new IllegalStateException("connection disposed from " + Thread.currentThread()
+            throw new IllegalStateException("connection closed from " + Thread.currentThread()
                     + " but is confined to " + owner + " (" + file + ")");
         }
     }

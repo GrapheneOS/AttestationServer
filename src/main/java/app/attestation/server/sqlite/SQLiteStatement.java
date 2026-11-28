@@ -86,8 +86,9 @@ public final class SQLiteStatement implements AutoCloseable {
         return CApi.sqlite3_column_type(row(column), column) == SQLITE_NULL;
     }
 
-    public void dispose() {
-        connection.checkDisposeThread();
+    @Override
+    public void close() {
+        connection.checkCloseThread();
         if (stmt == null) {
             return;
         }
@@ -97,15 +98,10 @@ public final class SQLiteStatement implements AutoCloseable {
         hasRow = false;
     }
 
-    @Override
-    public void close() {
-        dispose();
-    }
-
     private sqlite3_stmt handle() throws SQLiteException {
         connection.checkThread();
         if (stmt == null) {
-            throw new SQLiteException(SQLITE_MISUSE, "statement disposed (" + sql + ")");
+            throw new SQLiteException(SQLITE_MISUSE, "statement closed (" + sql + ")");
         }
         return stmt;
     }

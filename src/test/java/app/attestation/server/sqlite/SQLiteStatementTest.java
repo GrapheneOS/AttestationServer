@@ -33,7 +33,7 @@ class SQLiteStatementTest {
 
     @AfterEach
     void close() {
-        conn.dispose();
+        conn.close();
     }
 
     @Test
@@ -256,10 +256,9 @@ class SQLiteStatementTest {
     }
 
     @Test
-    void disposeIsIdempotentAndBlocksUse() throws SQLiteException {
+    void closeIsIdempotentAndBlocksUse() throws SQLiteException {
         final SQLiteStatement st = conn.prepare("SELECT ?");
-        st.dispose();
-        st.dispose();
+        st.close();
         st.close();
         assertCode(SQLITE_MISUSE, () -> st.bind(1, 1));
         assertCode(SQLITE_MISUSE, st::step);
@@ -274,7 +273,7 @@ class SQLiteStatementTest {
             assertEquals(SQLITE_MISUSE, assertThrowsOnOtherThread(SQLiteException.class, () -> st.bind(1, 1))
                     .getErrorCode());
             assertEquals(SQLITE_MISUSE, assertThrowsOnOtherThread(SQLiteException.class, st::step).getErrorCode());
-            assertThrowsOnOtherThread(IllegalStateException.class, st::dispose);
+            assertThrowsOnOtherThread(IllegalStateException.class, st::close);
             st.bind(1, 3);
             assertTrue(st.step());
             assertEquals(3, st.columnInt(0));
