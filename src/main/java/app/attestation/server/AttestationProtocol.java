@@ -800,7 +800,7 @@ class AttestationProtocol {
             int pinnedAppVariant = 0;
             int pinnedSecurityLevel = 1;
             if (hasPersistentKey) {
-                final SQLiteStatement st = conn.prepare("""
+                try (final SQLiteStatement st = conn.prepare("""
                         SELECT
                             pinnedCertificates,
                             pinnedVerifiedBootKey,
@@ -812,8 +812,7 @@ class AttestationProtocol {
                             pinnedAppVariant,
                             pinnedSecurityLevel,
                             userId
-                        FROM Devices WHERE fingerprint = ?""");
-                try {
+                        FROM Devices WHERE fingerprint = ?""")) {
                     st.bind(1, fingerprint);
                     if (st.step()) {
                         try {
@@ -838,8 +837,6 @@ class AttestationProtocol {
                                 "\nEither the initial pairing was incomplete or the device is compromised.\n" +
                                 "\nIf the initial pairing was simply not completed, clear the pairing data on either the Auditee or the Auditor via the menu and try again.\n");
                     }
-                } finally {
-                    st.dispose();
                 }
             }
 
@@ -900,7 +897,7 @@ class AttestationProtocol {
                     throw new GeneralSecurityException("Security level mismatch");
                 }
 
-                final SQLiteStatement update = conn.prepare("""
+                try (final SQLiteStatement update = conn.prepare("""
                         UPDATE Devices SET
                             verifiedBootHash = ?,
                             pinnedOsVersion = ?,
@@ -922,8 +919,7 @@ class AttestationProtocol {
                             userCount = ?,
                             oemUnlockAllowed2 = ?,
                             verifiedTimeLast = ?
-                        WHERE fingerprint = ?""");
-                try {
+                        WHERE fingerprint = ?""")) {
                     update.bind(1, verified.verifiedBootHash);
                     update.bind(2, verified.osVersion);
                     update.bind(3, verified.osPatchLevel);
@@ -964,13 +960,11 @@ class AttestationProtocol {
                     update.bind(20, now);
                     update.bind(21, fingerprint);
                     update.step();
-                } finally {
-                    update.dispose();
                 }
             } else {
                 verifySignature(attestationCertificates[0].getPublicKey(), signedMessage, signature);
 
-                final SQLiteStatement insert = conn.prepare("""
+                try (final SQLiteStatement insert = conn.prepare("""
                         INSERT INTO Devices (
                             fingerprint,
                             pinnedCertificates,
@@ -999,8 +993,7 @@ class AttestationProtocol {
                             verifiedTimeFirst,
                             verifiedTimeLast,
                             userId
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""");
-                try {
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
                     insert.bind(1, fingerprint);
                     insert.bind(2, encodeChain(DEFLATE_DICTIONARY_4, attestationCertificates));
                     insert.bind(3, verified.attestKey ? 1 : 0);
@@ -1047,12 +1040,10 @@ class AttestationProtocol {
                     insert.bind(26, now);
                     insert.bind(27, userId);
                     insert.step();
-                } finally {
-                    insert.dispose();
                 }
             }
 
-            final SQLiteStatement insert = conn.prepare("""
+            try (final SQLiteStatement insert = conn.prepare("""
                     INSERT INTO Attestations (
                         fingerprint,
                         time,
@@ -1075,8 +1066,7 @@ class AttestationProtocol {
                         portSecurityMode,
                         userCount,
                         oemUnlockAllowed2
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""");
-            try {
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
                 insert.bind(1, fingerprint);
                 insert.bind(2, now);
                 insert.bind(3, hasPersistentKey ? 1 : 0);
@@ -1118,8 +1108,6 @@ class AttestationProtocol {
                 }
 
                 insert.step();
-            } finally {
-                insert.dispose();
             }
 
             conn.exec("COMMIT TRANSACTION");

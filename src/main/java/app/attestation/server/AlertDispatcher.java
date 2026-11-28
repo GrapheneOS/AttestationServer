@@ -35,30 +35,23 @@ class AlertDispatcher implements Runnable {
 
     @Override
     public void run() {
-        final SQLiteConnection conn;
-        try {
-            conn = AttestationServer.open(AttestationServer.ATTESTATION_DATABASE);
+        try (final SQLiteConnection conn = AttestationServer.open(AttestationServer.ATTESTATION_DATABASE)) {
+            while (true) {
+                Thread.sleep(WAIT_MS);
+                logger.info("dispatching alerts");
+
+                try {
+                    dispatch(conn, System.currentTimeMillis());
+                } catch (final SQLiteException e) {
+                    logger.log(Level.WARNING, "database error", e);
+                }
+
+                logger.info("dispatching alerts completed");
+            }
+        } catch (final InterruptedException e) {
+            return;
         } catch (final SQLiteException e) {
             logger.log(CRIT, "database error, cannot set up AlertDispatcher thread", e);
-            return;
-        }
-
-        while (true) {
-            try {
-                Thread.sleep(WAIT_MS);
-            } catch (final InterruptedException e) {
-                return;
-            }
-
-            logger.info("dispatching alerts");
-
-            try {
-                dispatch(conn, System.currentTimeMillis());
-            } catch (final SQLiteException e) {
-                logger.log(Level.WARNING, "database error", e);
-            }
-
-            logger.info("dispatching alerts completed");
         }
     }
 

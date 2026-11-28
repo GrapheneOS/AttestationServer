@@ -140,14 +140,11 @@ class AttestationServer {
     }
 
     private static int getUserVersion(final SQLiteConnection conn) throws SQLiteException {
-        final SQLiteStatement pragmaUserVersion = conn.prepare("PRAGMA user_version");
-        try {
+        try (final SQLiteStatement pragmaUserVersion = conn.prepare("PRAGMA user_version")) {
             pragmaUserVersion.step();
             int userVersion = pragmaUserVersion.columnInt(0);
             logger.info("Existing schema version: " + userVersion);
             return userVersion;
-        } finally {
-            pragmaUserVersion.dispose();
         }
     }
 
@@ -158,14 +155,13 @@ class AttestationServer {
             ) STRICT""";
 
     static void setupSamplesDatabase(final File database) throws SQLiteException {
-        final SQLiteConnection conn = open(database);
-        try {
-            final SQLiteStatement selectCreated = conn.prepare(
-                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='Samples'");
-            if (!selectCreated.step()) {
-                conn.exec("PRAGMA user_version = 1");
+        try (final SQLiteConnection conn = open(database)) {
+            try (final SQLiteStatement selectCreated = conn.prepare(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='Samples'")) {
+                if (!selectCreated.step()) {
+                    conn.exec("PRAGMA user_version = 1");
+                }
             }
-            selectCreated.dispose();
 
             int userVersion = getUserVersion(conn);
 
@@ -178,8 +174,6 @@ class AttestationServer {
             }
 
             logger.info("Finished database setup for " + database);
-        } finally {
-            conn.dispose();
         }
     }
 
@@ -295,14 +289,13 @@ class AttestationServer {
             ON Attestations (fingerprint, id)""";
 
     static void setupAttestationDatabase(final File database) throws SQLiteException {
-        final SQLiteConnection conn = open(database);
-        try {
-            final SQLiteStatement selectCreated = conn.prepare(
-                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='Configuration'");
-            if (!selectCreated.step()) {
-                conn.exec("PRAGMA user_version = 16");
+        try (final SQLiteConnection conn = open(database)) {
+            try (final SQLiteStatement selectCreated = conn.prepare(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='Configuration'")) {
+                if (!selectCreated.step()) {
+                    conn.exec("PRAGMA user_version = 16");
+                }
             }
-            selectCreated.dispose();
 
             int userVersion = getUserVersion(conn);
 
@@ -316,8 +309,6 @@ class AttestationServer {
             }
 
             logger.info("Finished database setup for " + database);
-        } finally {
-            conn.dispose();
         }
     }
 
@@ -511,33 +502,28 @@ class AttestationServer {
         final byte[] passwordHash = hash(password.getBytes(), passwordSalt);
         final byte[] subscribeKey = AttestationProtocol.generateRandomToken();
 
-        try {
-            final SQLiteStatement insert = conn.prepare("""
-                    INSERT INTO Accounts (
-                        username,
-                        passwordHash,
-                        passwordSalt,
-                        subscribeKey,
-                        creationTime,
-                        loginTime,
-                        verifyInterval,
-                        alertDelay
-                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""");
-            try {
-                insert.bind(1, username);
-                insert.bind(2, passwordHash);
-                insert.bind(3, passwordSalt);
-                insert.bind(4, subscribeKey);
-                final long now = System.currentTimeMillis();
-                insert.bind(5, now);
-                insert.bind(6, now);
-                insert.bind(7, DEFAULT_VERIFY_INTERVAL);
-                insert.bind(8, DEFAULT_ALERT_DELAY);
-                insert.step();
-                logger.info("created account " + conn.getLastInsertId() + " with username '" + username + "'");
-            } finally {
-                insert.dispose();
-            }
+        try (final SQLiteStatement insert = conn.prepare("""
+                INSERT INTO Accounts (
+                    username,
+                    passwordHash,
+                    passwordSalt,
+                    subscribeKey,
+                    creationTime,
+                    loginTime,
+                    verifyInterval,
+                    alertDelay
+                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""")) {
+            insert.bind(1, username);
+            insert.bind(2, passwordHash);
+            insert.bind(3, passwordSalt);
+            insert.bind(4, subscribeKey);
+            final long now = System.currentTimeMillis();
+            insert.bind(5, now);
+            insert.bind(6, now);
+            insert.bind(7, DEFAULT_VERIFY_INTERVAL);
+            insert.bind(8, DEFAULT_ALERT_DELAY);
+            insert.step();
+            logger.info("created account " + conn.getLastInsertId() + " with username '" + username + "'");
         } catch (final SQLiteException e) {
             if (e.getErrorCode() == SQLITE_CONSTRAINT_UNIQUE) {
                 throw new UsernameUnavailableException();
@@ -554,17 +540,14 @@ class AttestationServer {
         try {
             conn.exec("BEGIN IMMEDIATE TRANSACTION");
 
-            final SQLiteStatement select = conn.prepare(
-                    "SELECT passwordHash, passwordSalt FROM Accounts WHERE userId = ?");
             final byte[] currentPasswordHash;
             final byte[] currentPasswordSalt;
-            try {
+            try (final SQLiteStatement select = conn.prepare(
+                    "SELECT passwordHash, passwordSalt FROM Accounts WHERE userId = ?")) {
                 select.bind(1, userId);
                 select.step();
                 currentPasswordHash = select.columnBlob(0);
                 currentPasswordSalt = select.columnBlob(1);
-            } finally {
-                select.dispose();
             }
             if (!MessageDigest.isEqual(hash(currentPassword.getBytes(), currentPasswordSalt), currentPasswordHash)) {
                 throw new GeneralSecurityException("incorrect password for account " + userId);
@@ -573,15 +556,12 @@ class AttestationServer {
             final byte[] newPasswordSalt = AttestationProtocol.generateRandomToken();
             final byte[] newPasswordHash = hash(newPassword.getBytes(), newPasswordSalt);
 
-            final SQLiteStatement update = conn.prepare(
-                    "UPDATE Accounts SET passwordHash = ?, passwordSalt = ? WHERE userId = ?");
-            try {
+            try (final SQLiteStatement update = conn.prepare(
+                    "UPDATE Accounts SET passwordHash = ?, passwordSalt = ? WHERE userId = ?")) {
                 update.bind(1, newPasswordHash);
                 update.bind(2, newPasswordSalt);
                 update.bind(3, userId);
                 update.step();
-            } finally {
-                update.dispose();
             }
 
             conn.exec("COMMIT TRANSACTION");
@@ -600,12 +580,11 @@ class AttestationServer {
         try {
             conn.exec("BEGIN IMMEDIATE TRANSACTION");
 
-            final SQLiteStatement select = conn.prepare(
-                "SELECT userId, passwordHash, passwordSalt FROM Accounts WHERE username = ?");
             final long userId;
             final byte[] passwordHash;
             final byte[] passwordSalt;
-            try {
+            try (final SQLiteStatement select = conn.prepare(
+                    "SELECT userId, passwordHash, passwordSalt FROM Accounts WHERE username = ?")) {
                 select.bind(1, username);
                 if (!select.step()) {
                     throw new UsernameUnavailableException();
@@ -613,44 +592,33 @@ class AttestationServer {
                 userId = select.columnLong(0);
                 passwordHash = select.columnBlob(1);
                 passwordSalt = select.columnBlob(2);
-            } finally {
-                select.dispose();
             }
             if (!MessageDigest.isEqual(hash(password.getBytes(), passwordSalt), passwordHash)) {
                 throw new GeneralSecurityException("incorrect password for account " + userId);
             }
 
             final long now = System.currentTimeMillis();
-            final SQLiteStatement deleteExpiredSessions = conn.prepare(
-                    "DELETE FROM Sessions WHERE expiryTime < ?");
-            try {
+            try (final SQLiteStatement deleteExpiredSessions = conn.prepare(
+                    "DELETE FROM Sessions WHERE expiryTime < ?")) {
                 deleteExpiredSessions.bind(1, now);
                 deleteExpiredSessions.step();
-            } finally {
-                deleteExpiredSessions.dispose();
             }
 
             final byte[] token = AttestationProtocol.generateRandomToken();
 
-            final SQLiteStatement insert = conn.prepare(
-                    "INSERT INTO Sessions (userId, token, expiryTime) VALUES (?, ?, ?)");
-            try {
+            try (final SQLiteStatement insert = conn.prepare(
+                    "INSERT INTO Sessions (userId, token, expiryTime) VALUES (?, ?, ?)")) {
                 insert.bind(1, userId);
                 insert.bind(2, token);
                 insert.bind(3, now + SESSION_LENGTH);
                 insert.step();
-            } finally {
-                insert.dispose();
             }
 
-            final SQLiteStatement updateLoginTime = conn.prepare(
-                    "UPDATE Accounts SET loginTime = ? WHERE userId = ?");
-            try {
+            try (final SQLiteStatement updateLoginTime = conn.prepare(
+                    "UPDATE Accounts SET loginTime = ? WHERE userId = ?")) {
                 updateLoginTime.bind(1, now);
                 updateLoginTime.bind(2, userId);
                 updateLoginTime.step();
-            } finally {
-                updateLoginTime.dispose();
             }
 
             conn.exec("COMMIT TRANSACTION");
@@ -779,12 +747,9 @@ class AttestationServer {
                 return;
             }
             final SQLiteConnection conn = getLocalAttestationConn();
-            final SQLiteStatement select = conn.prepare("DELETE FROM Sessions WHERE userId = ?");
-            try {
+            try (final SQLiteStatement select = conn.prepare("DELETE FROM Sessions WHERE userId = ?")) {
                 select.bind(1, account.userId);
                 select.step();
-            } finally {
-                select.dispose();
             }
             purgeSessionCookie(exchange);
             exchange.sendResponseHeaders(200, -1);
@@ -801,15 +766,12 @@ class AttestationServer {
             final SQLiteConnection conn = getLocalAttestationConn();
             final byte[] subscribeKey = AttestationProtocol.generateRandomToken();
 
-            final SQLiteStatement select = conn.prepare(
-                    "UPDATE Accounts SET subscribeKey = ? WHERE userId = ?");
-            try {
+            try (final SQLiteStatement select = conn.prepare(
+                    "UPDATE Accounts SET subscribeKey = ? WHERE userId = ?")) {
                 select.bind(1, subscribeKey);
                 select.bind(2, account.userId);
                 select.step();
                 logger.info("rotated subscribe key for account " + account.userId);
-            } finally {
-                select.dispose();
             }
             exchange.sendResponseHeaders(200, -1);
         }
@@ -867,7 +829,7 @@ class AttestationServer {
 
     static Account verifySession(final SQLiteConnection conn, final long sessionId, final byte[] token,
             final boolean end) throws SQLiteException {
-        final SQLiteStatement select = conn.prepare("""
+        try (final SQLiteStatement select = conn.prepare("""
                 SELECT
                     token,
                     expiryTime,
@@ -878,8 +840,7 @@ class AttestationServer {
                     alertDelay
                 FROM Sessions
                 INNER JOIN Accounts on Accounts.userId = Sessions.userId
-                WHERE sessionId = ?""");
-        try {
+                WHERE sessionId = ?""")) {
             select.bind(1, sessionId);
             if (!select.step() || !MessageDigest.isEqual(token, select.columnBlob(0))) {
                 return null;
@@ -890,20 +851,15 @@ class AttestationServer {
             }
 
             if (end) {
-                final SQLiteStatement delete = conn.prepare(
-                        "DELETE FROM Sessions WHERE sessionId = ?");
-                try {
+                try (final SQLiteStatement delete = conn.prepare(
+                        "DELETE FROM Sessions WHERE sessionId = ?")) {
                     delete.bind(1, sessionId);
                     delete.step();
-                } finally {
-                    delete.dispose();
                 }
             }
 
             return new Account(select.columnLong(4), select.columnString(2), select.columnBlob(3),
                     select.columnInt(5), select.columnInt(6));
-        } finally {
-            select.dispose();
         }
     }
 
@@ -920,15 +876,12 @@ class AttestationServer {
             accountJson.add("alertDelay", account.alertDelay);
 
             final SQLiteConnection conn = getLocalAttestationConn();
-            final SQLiteStatement select = conn.prepare(
-                    "SELECT address FROM EmailAddresses WHERE userId = ?");
-            try {
+            try (final SQLiteStatement select = conn.prepare(
+                    "SELECT address FROM EmailAddresses WHERE userId = ?")) {
                 select.bind(1, account.userId);
                 if (select.step()) {
                     accountJson.add("email", select.columnString(0));
                 }
-            } finally {
-                select.dispose();
             }
 
             exchange.getResponseHeaders().set("Content-Type", "application/json");
@@ -1023,35 +976,26 @@ class AttestationServer {
             try {
                 conn.exec("BEGIN IMMEDIATE TRANSACTION");
 
-                final SQLiteStatement update = conn.prepare(
-                        "UPDATE Accounts SET verifyInterval = ?, alertDelay = ? WHERE userId = ?");
-                try {
+                try (final SQLiteStatement update = conn.prepare(
+                        "UPDATE Accounts SET verifyInterval = ?, alertDelay = ? WHERE userId = ?")) {
                     update.bind(1, verifyInterval);
                     update.bind(2, alertDelay);
                     update.bind(3, account.userId);
                     update.step();
-                } finally {
-                    update.dispose();
                 }
 
-                final SQLiteStatement delete = conn.prepare(
-                        "DELETE FROM EmailAddresses WHERE userId = ?");
-                try {
+                try (final SQLiteStatement delete = conn.prepare(
+                        "DELETE FROM EmailAddresses WHERE userId = ?")) {
                     delete.bind(1, account.userId);
                     delete.step();
-                } finally {
-                    delete.dispose();
                 }
 
                 if (!email.isEmpty()) {
-                    final SQLiteStatement insert = conn.prepare(
-                            "INSERT INTO EmailAddresses (userId, address) VALUES (?, ?)");
-                    try {
+                    try (final SQLiteStatement insert = conn.prepare(
+                            "INSERT INTO EmailAddresses (userId, address) VALUES (?, ?)")) {
                         insert.bind(1, account.userId);
                         insert.bind(2, email);
                         insert.step();
-                    } finally {
-                        insert.dispose();
                     }
                 }
 
@@ -1092,15 +1036,12 @@ class AttestationServer {
 
     static boolean deleteDevice(final SQLiteConnection conn, final long userId, final byte[] fingerprint)
             throws SQLiteException {
-        final SQLiteStatement update = conn.prepare(
-                "UPDATE Devices SET deletionTime = ? WHERE userId = ? AND fingerprint = ?");
-        try {
+        try (final SQLiteStatement update = conn.prepare(
+                "UPDATE Devices SET deletionTime = ? WHERE userId = ? AND fingerprint = ?")) {
             update.bind(1, System.currentTimeMillis());
             update.bind(2, userId);
             update.bind(3, fingerprint);
             update.step();
-        } finally {
-            update.dispose();
         }
         return conn.getChanges() != 0;
     }
@@ -1125,7 +1066,7 @@ class AttestationServer {
     static JsonArray getDevicesJson(final SQLiteConnection conn, final long userId)
             throws IOException, SQLiteException {
         final JsonArrayBuilder devices = Json.createArrayBuilder();
-        final SQLiteStatement select = conn.prepare("""
+        try (final SQLiteStatement select = conn.prepare("""
                 SELECT
                     fingerprint,
                     pinnedCertificates,
@@ -1156,8 +1097,7 @@ class AttestationServer {
                     (SELECT min(id) FROM Attestations WHERE Attestations.fingerprint = Devices.fingerprint),
                     (SELECT max(id) FROM Attestations WHERE Attestations.fingerprint = Devices.fingerprint)
                 FROM Devices WHERE userId is ? AND deletionTime IS NULL
-                ORDER BY verifiedTimeFirst""");
-        try {
+                ORDER BY verifiedTimeFirst""")) {
             select.bind(1, userId);
             while (select.step()) {
                 final JsonObjectBuilder device = Json.createObjectBuilder();
@@ -1244,8 +1184,6 @@ class AttestationServer {
                 device.add("hasPogoPins", info != null && info.hasPogoPins() ? 1 : 0);
                 devices.add(device);
             }
-        } finally {
-            select.dispose();
         }
         return devices.build();
     }
@@ -1298,7 +1236,8 @@ class AttestationServer {
             final long userId, final long offsetId) throws SQLiteException, GeneralSecurityException {
         final JsonArrayBuilder attestations = Json.createArrayBuilder();
         final byte[] fingerprint = BaseEncoding.base16().decode(deviceFingerprint);
-        final SQLiteStatement history = conn.prepare("""
+        int rowCount = 0;
+        try (final SQLiteStatement history = conn.prepare("""
                 SELECT
                     id,
                     time,
@@ -1324,9 +1263,7 @@ class AttestationServer {
                 FROM Attestations INNER JOIN Devices ON
                     Attestations.fingerprint = Devices.fingerprint
                 WHERE Devices.fingerprint = ? AND userid = ?
-                AND Attestations.id <= ? ORDER BY id DESC LIMIT\s""" + HISTORY_PER_PAGE);
-        int rowCount = 0;
-        try {
+                AND Attestations.id <= ? ORDER BY id DESC LIMIT\s""" + HISTORY_PER_PAGE)) {
             history.bind(1, fingerprint);
             history.bind(2, userId);
             history.bind(3, offsetId);
@@ -1382,8 +1319,6 @@ class AttestationServer {
                 attestations.add(attestation);
                 rowCount += 1;
             }
-        } finally {
-            history.dispose();
         }
         if (rowCount == 0) {
             throw new GeneralSecurityException("found no attestation history for userId: " + userId +
@@ -1433,9 +1368,8 @@ class AttestationServer {
             final byte[] currentSubscribeKey;
             final int verifyInterval;
             final SQLiteConnection conn = getLocalAttestationConn();
-            final SQLiteStatement select = conn.prepare(
-                    "SELECT subscribeKey, verifyInterval FROM Accounts WHERE userId = ?");
-            try {
+            try (final SQLiteStatement select = conn.prepare(
+                    "SELECT subscribeKey, verifyInterval FROM Accounts WHERE userId = ?")) {
                 select.bind(1, userId);
                 if (!select.step()) {
                     exchange.sendResponseHeaders(400, -1);
@@ -1443,8 +1377,6 @@ class AttestationServer {
                 }
                 currentSubscribeKey = select.columnBlob(0);
                 verifyInterval = select.columnInt(1);
-            } finally {
-                select.dispose();
             }
 
             if (subscribeKey != null && !MessageDigest.isEqual(BaseEncoding.base64().decode(subscribeKey),
@@ -1520,19 +1452,11 @@ class AttestationServer {
                 return;
             }
 
-            final SQLiteConnection conn = open(SAMPLES_DATABASE);
-            try {
-                final SQLiteStatement insert = conn.prepare(
-                        "INSERT INTO Samples (sample, time) VALUES (?, ?)");
-                try {
-                    insert.bind(1, sample.toByteArray());
-                    insert.bind(2, System.currentTimeMillis());
-                    insert.step();
-                } finally {
-                    insert.dispose();
-                }
-            } finally {
-                conn.dispose();
+            try (final SQLiteConnection conn = open(SAMPLES_DATABASE);
+                    final SQLiteStatement insert = conn.prepare("INSERT INTO Samples (sample, time) VALUES (?, ?)")) {
+                insert.bind(1, sample.toByteArray());
+                insert.bind(2, System.currentTimeMillis());
+                insert.step();
             }
 
             exchange.sendResponseHeaders(200, -1);
