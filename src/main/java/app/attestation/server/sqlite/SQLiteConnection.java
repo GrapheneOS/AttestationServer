@@ -30,6 +30,11 @@ public final class SQLiteConnection implements AutoCloseable {
         this.file = Objects.requireNonNull(file);
     }
 
+    // Call after the current thread has closed its connections and finished using SQLite.
+    public static void uncacheThread() {
+        CApi.sqlite3_java_uncache_thread();
+    }
+
     public SQLiteConnection open() throws SQLiteException {
         checkThread();
         if (db != null || closed) {

@@ -132,6 +132,7 @@ class AttestationServer {
                 if (conn != null) {
                     conn.close();
                 }
+                SQLiteConnection.uncacheThread();
             }
         };
     }
@@ -336,6 +337,7 @@ class AttestationServer {
         try {
             setupSamplesDatabase(SAMPLES_DATABASE);
             setupAttestationDatabase(ATTESTATION_DATABASE);
+            SQLiteConnection.uncacheThread();
         } catch (final SQLiteException | LinkageError e) {
             logger.log(ALERT, "failed to setup databases", e);
             System.exit(1);
@@ -380,8 +382,8 @@ class AttestationServer {
         }
 
         executor.prestartAllCoreThreads();
-        new Thread(new AlertDispatcher(), "AlertDispatcher").start();
-        new Thread(new Maintenance(), "Maintenance").start();
+        new Thread(databaseWorker(new AlertDispatcher()), "AlertDispatcher").start();
+        new Thread(databaseWorker(new Maintenance()), "Maintenance").start();
     }
 
     private static String getRequestHeaderValue(final HttpExchange exchange, final String header)
