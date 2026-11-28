@@ -893,6 +893,9 @@ class AttestationProtocol {
                 if (verified.appVersion < pinnedAppVersion) {
                     throw new GeneralSecurityException("App version downgraded");
                 }
+                if (verified.appVariant != pinnedAppVariant) {
+                    throw new GeneralSecurityException("App variant mismatch");
+                }
                 if (verified.securityLevel != pinnedSecurityLevel) {
                     throw new GeneralSecurityException("Security level mismatch");
                 }
