@@ -68,6 +68,7 @@ import static app.attestation.server.AttestationProtocol.fingerprintsStock;
 import static app.attestation.server.AttestationProtocol.fingerprintsStrongBoxNonStock;
 import static app.attestation.server.AttestationProtocol.fingerprintsStrongBoxStock;
 import static app.attestation.server.SyslogLevel.ALERT;
+import static org.sqlite.jni.capi.CApi.SQLITE_CONSTRAINT_FOREIGNKEY;
 import static org.sqlite.jni.capi.CApi.SQLITE_CONSTRAINT_UNIQUE;
 
 class AttestationServer {
@@ -593,8 +594,6 @@ class AttestationServer {
         validatePassword(password);
 
         try {
-            conn.exec("BEGIN IMMEDIATE TRANSACTION");
-
             final long userId;
             final byte[] passwordHash;
             final byte[] passwordSalt;
@@ -612,6 +611,8 @@ class AttestationServer {
                 throw new GeneralSecurityException("incorrect password for account " + userId);
             }
 
+            conn.exec("BEGIN IMMEDIATE TRANSACTION");
+
             final long now = System.currentTimeMillis();
 
             final byte[] token = AttestationProtocol.generateRandomToken();
@@ -620,7 +621,14 @@ class AttestationServer {
                 insert.bind(1, userId);
                 insert.bind(2, token);
                 insert.bind(3, now + SESSION_LENGTH);
-                insert.step();
+                try {
+                    insert.step();
+                } catch (final SQLiteException e) {
+                    if (e.getErrorCode() == SQLITE_CONSTRAINT_FOREIGNKEY) {
+                        throw new UsernameUnavailableException();
+                    }
+                    throw e;
+                }
             }
 
             try (final SQLiteStatement updateLoginTime = conn.prepare(
