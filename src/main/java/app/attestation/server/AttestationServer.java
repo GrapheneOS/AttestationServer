@@ -554,8 +554,6 @@ class AttestationServer {
         validatePassword(newPassword);
 
         try {
-            conn.exec("BEGIN IMMEDIATE TRANSACTION");
-
             final byte[] currentPasswordHash;
             final byte[] currentPasswordSalt;
             try (final SQLiteStatement select = conn.prepare(
@@ -571,6 +569,15 @@ class AttestationServer {
 
             final byte[] newPasswordSalt = AttestationProtocol.generateRandomToken();
             final byte[] newPasswordHash = hash(newPassword.getBytes(), newPasswordSalt);
+
+            conn.exec("BEGIN IMMEDIATE TRANSACTION");
+
+            try (final SQLiteStatement select = conn.prepare("SELECT passwordHash FROM Accounts WHERE userId = ?")) {
+                select.bind(1, userId);
+                if (!select.step() || !MessageDigest.isEqual(currentPasswordHash, select.columnBlob(0))) {
+                    throw new GeneralSecurityException("credentials changed for account " + userId);
+                }
+            }
 
             try (final SQLiteStatement update = conn.prepare(
                     "UPDATE Accounts SET passwordHash = ?, passwordSalt = ? WHERE userId = ?")) {
