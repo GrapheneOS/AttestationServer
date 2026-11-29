@@ -559,7 +559,9 @@ class AttestationServer {
             try (final SQLiteStatement select = conn.prepare(
                     "SELECT passwordHash, passwordSalt FROM Accounts WHERE userId = ?")) {
                 select.bind(1, userId);
-                select.step();
+                if (!select.step()) {
+                    throw new GeneralSecurityException("no account " + userId);
+                }
                 currentPasswordHash = select.columnBlob(0);
                 currentPasswordSalt = select.columnBlob(1);
             }
