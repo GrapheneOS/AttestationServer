@@ -26,7 +26,6 @@ class Maintenance implements Runnable {
             final long now) throws SQLiteException {
         samplesConn.exec("VACUUM");
 
-        // This is also done as part of every login
         try (final SQLiteStatement deleteExpiredSessions =
                 attestationConn.prepare("DELETE FROM Sessions WHERE expiryTime < ?")) {
             deleteExpiredSessions.bind(1, now);

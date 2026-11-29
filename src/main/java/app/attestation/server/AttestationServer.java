@@ -613,14 +613,8 @@ class AttestationServer {
             }
 
             final long now = System.currentTimeMillis();
-            try (final SQLiteStatement deleteExpiredSessions = conn.prepare(
-                    "DELETE FROM Sessions WHERE expiryTime < ?")) {
-                deleteExpiredSessions.bind(1, now);
-                deleteExpiredSessions.step();
-            }
 
             final byte[] token = AttestationProtocol.generateRandomToken();
-
             try (final SQLiteStatement insert = conn.prepare(
                     "INSERT INTO Sessions (userId, token, expiryTime) VALUES (?, ?, ?)")) {
                 insert.bind(1, userId);

@@ -132,8 +132,7 @@ class AccountTest {
     @Test
     void login() throws Exception {
         AttestationServer.createAccount(conn, "Alice", PASSWORD);
-        insert(conn, "Sessions", row("sessionId", null, "userId", 1, "token", bytes(7), "expiryTime", 1L));
-        insert(conn, "Sessions", row("sessionId", null, "userId", 1, "token", bytes(8),
+        final long existingSessionId = insert(conn, "Sessions", row("sessionId", null, "userId", 1, "token", bytes(8),
                 "expiryTime", Long.MAX_VALUE));
 
         final long before = System.currentTimeMillis();
@@ -149,7 +148,7 @@ class AccountTest {
             final long expiryTime = st.columnLong(2);
             assertTrue(expiryTime >= before + SESSION_LENGTH && expiryTime <= after + SESSION_LENGTH);
         }
-        assertEquals(List.of("2", Long.toString(session.sessionId())),
+        assertEquals(List.of(Long.toString(existingSessionId), Long.toString(session.sessionId())),
                 queryStrings(conn, "SELECT sessionId FROM Sessions ORDER BY sessionId"));
         final long loginTime = loginTime();
         assertTrue(loginTime >= before && loginTime <= after);
