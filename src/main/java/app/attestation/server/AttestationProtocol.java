@@ -201,6 +201,10 @@ class AttestationProtocol {
     private static final String DEVICE_PIXEL_10_PRO_XL = "Google Pixel 10 Pro XL";
     private static final String DEVICE_PIXEL_10_PRO_FOLD = "Google Pixel 10 Pro Fold";
     private static final String DEVICE_PIXEL_10A = "Google Pixel 10a";
+    private static final String DEVICE_PIXEL_11 = "Google Pixel 11";
+    private static final String DEVICE_PIXEL_11_PRO = "Google Pixel 11 Pro";
+    private static final String DEVICE_PIXEL_11_PRO_XL = "Google Pixel 11 Pro XL";
+    private static final String DEVICE_PIXEL_11_PRO_FOLD = "Google Pixel 11 Pro Fold";
 
     private static final String OS_STOCK = "Stock";
     private static final String OS_GRAPHENE = "GrapheneOS";
@@ -305,6 +309,14 @@ class AttestationProtocol {
                     new DeviceInfo(DEVICE_PIXEL_10_PRO_FOLD, 300, 300, false, OS_STOCK))
             .put("E354CD6BBB15D64B2E95B2F79E9DF6CE22B8A5D0D66CFB70330D6A1BCD7212A0",
                     new DeviceInfo(DEVICE_PIXEL_10A, 300, 300, false, OS_STOCK))
+            .put("6BDF2D55D85648098947994EC7FE6521381368EC6181CBBF6BE5515CF4AD8817",
+                    new DeviceInfo(DEVICE_PIXEL_11, 500, 500, false, OS_STOCK))
+            .put("E14876FD7340FF70F4BBF29C4578E8714DEDAAF07E7BD64A1193DDC6D9BB043D",
+                    new DeviceInfo(DEVICE_PIXEL_11_PRO, 500, 500, false, OS_STOCK))
+            .put("47DD7FE7FA25141E6D211D9741D424AE16331A77DF981E56DAF21F59E29AB625",
+                    new DeviceInfo(DEVICE_PIXEL_11_PRO_XL, 500, 500, false, OS_STOCK))
+            .put("106857A6FB8EED09A0799C83E4AACF69544E2137D98DFF7043E87BA3DCBCFA2C",
+                    new DeviceInfo(DEVICE_PIXEL_11_PRO_FOLD, 500, 500, false, OS_STOCK))
             .build();
 
     static final ImmutableMap<String, DeviceInfo> fingerprintsStrongBoxNonStock = ImmutableMap
@@ -397,6 +409,14 @@ class AttestationProtocol {
                     new DeviceInfo(DEVICE_PIXEL_10_PRO_FOLD, 300, 300, false, OS_STOCK))
             .put("E354CD6BBB15D64B2E95B2F79E9DF6CE22B8A5D0D66CFB70330D6A1BCD7212A0",
                     new DeviceInfo(DEVICE_PIXEL_10A, 300, 300, false, OS_STOCK))
+            .put("6BDF2D55D85648098947994EC7FE6521381368EC6181CBBF6BE5515CF4AD8817",
+                    new DeviceInfo(DEVICE_PIXEL_11, 400, 400, false, OS_STOCK))
+            .put("E14876FD7340FF70F4BBF29C4578E8714DEDAAF07E7BD64A1193DDC6D9BB043D",
+                    new DeviceInfo(DEVICE_PIXEL_11_PRO, 400, 400, false, OS_STOCK))
+            .put("47DD7FE7FA25141E6D211D9741D424AE16331A77DF981E56DAF21F59E29AB625",
+                    new DeviceInfo(DEVICE_PIXEL_11_PRO_XL, 400, 400, false, OS_STOCK))
+            .put("106857A6FB8EED09A0799C83E4AACF69544E2137D98DFF7043E87BA3DCBCFA2C",
+                    new DeviceInfo(DEVICE_PIXEL_11_PRO_FOLD, 400, 400, false, OS_STOCK))
             .build();
 
     private static final byte[] GOOGLE_ROOT_CERTIFICATE_0 = readResource("google_root_0.der");
