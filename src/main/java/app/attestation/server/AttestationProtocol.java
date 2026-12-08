@@ -264,6 +264,14 @@ class AttestationProtocol {
                     new DeviceInfo(DEVICE_PIXEL_10_PRO_FOLD, 300, 300, false, OS_GRAPHENE))
             .put("D8F879D10419EDDC9FCDA6280718BE763F6BF12299E1F72DF3EA8AD8A8EB7F80",
                     new DeviceInfo(DEVICE_PIXEL_10A, 300, 300, false, OS_GRAPHENE))
+            .put("3D107A0D540A4BC50C2F20835138D00B7E9738AD29B09C95D9A26F18E8A8AEB1",
+                    new DeviceInfo(DEVICE_PIXEL_11, 500, 500, false, OS_GRAPHENE))
+            .put("56593D128A1B547B22F325AC8C032CFC14DEFAAF60D27D5FCF002496A8E80D14",
+                    new DeviceInfo(DEVICE_PIXEL_11_PRO, 500, 500, false, OS_GRAPHENE))
+            .put("304C28314919ED32BF0AACCBE20B1C4AB88F5A46B3585EE09825946C8E74EF24",
+                    new DeviceInfo(DEVICE_PIXEL_11_PRO_XL, 500, 500, false, OS_GRAPHENE))
+            .put("A9C30AAD5ED07DBC8B0B0D2ACBA0285C511BDC86830AB78D49334FCFD15AD43A",
+                    new DeviceInfo(DEVICE_PIXEL_11_PRO_FOLD, 500, 500, false, OS_GRAPHENE))
             .build();
     static final ImmutableMap<String, DeviceInfo> fingerprintsStock = ImmutableMap
             .<String, DeviceInfo>builder()
@@ -364,6 +372,14 @@ class AttestationProtocol {
                     new DeviceInfo(DEVICE_PIXEL_10_PRO_FOLD, 300, 300, false, OS_GRAPHENE))
             .put("D8F879D10419EDDC9FCDA6280718BE763F6BF12299E1F72DF3EA8AD8A8EB7F80",
                     new DeviceInfo(DEVICE_PIXEL_10A, 300, 300, false, OS_GRAPHENE))
+            .put("3D107A0D540A4BC50C2F20835138D00B7E9738AD29B09C95D9A26F18E8A8AEB1",
+                    new DeviceInfo(DEVICE_PIXEL_11, 400, 400, false, OS_GRAPHENE))
+            .put("56593D128A1B547B22F325AC8C032CFC14DEFAAF60D27D5FCF002496A8E80D14",
+                    new DeviceInfo(DEVICE_PIXEL_11_PRO, 400, 400, false, OS_GRAPHENE))
+            .put("304C28314919ED32BF0AACCBE20B1C4AB88F5A46B3585EE09825946C8E74EF24",
+                    new DeviceInfo(DEVICE_PIXEL_11_PRO_XL, 400, 400, false, OS_GRAPHENE))
+            .put("A9C30AAD5ED07DBC8B0B0D2ACBA0285C511BDC86830AB78D49334FCFD15AD43A",
+                    new DeviceInfo(DEVICE_PIXEL_11_PRO_FOLD, 400, 400, false, OS_GRAPHENE))
             .build();
     static final ImmutableMap<String, DeviceInfo> fingerprintsStrongBoxStock = ImmutableMap
             .<String, DeviceInfo>builder()
