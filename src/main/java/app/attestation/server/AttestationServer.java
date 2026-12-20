@@ -842,8 +842,16 @@ class AttestationServer {
             exchange.sendResponseHeaders(403, -1);
             return null;
         }
-        final long sessionId = Long.parseLong(session[0]);
-        final byte[] token = Base64.getDecoder().decode(session[1]);
+        final long sessionId;
+        final byte[] token;
+        try {
+            sessionId = Long.parseLong(session[0]);
+            token = Base64.getDecoder().decode(session[1]);
+        } catch (final IllegalArgumentException e) {
+            purgeSessionCookie(exchange);
+            exchange.sendResponseHeaders(403, -1);
+            return null;
+        }
 
         final Account account = verifySession(getLocalAttestationConn(), sessionId, token, end);
         if (account == null) {
