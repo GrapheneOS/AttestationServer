@@ -1,6 +1,7 @@
 package app.attestation.server;
 
 import app.attestation.server.AttestationProtocol.DeviceInfo;
+import app.attestation.server.AttestationProtocol.MissingPairingException;
 import app.attestation.server.attestation.ParsedAttestationRecord;
 import app.attestation.server.sqlite.SQLiteConnection;
 import app.attestation.server.sqlite.SQLiteException;
@@ -1400,7 +1401,7 @@ class AttestationServer {
                     "SELECT subscribeKey, verifyInterval FROM Accounts WHERE userId = ?")) {
                 select.bind(1, userId);
                 if (!select.step()) {
-                    exchange.sendResponseHeaders(400, -1);
+                    exchange.sendResponseHeaders(404, -1);
                     return;
                 }
                 currentSubscribeKey = select.columnBlob(0);
@@ -1430,6 +1431,10 @@ class AttestationServer {
 
             try {
                 AttestationProtocol.verifySerialized(attestationResult, pendingChallenges, userId, subscribeKey == null);
+            } catch (final MissingPairingException e) {
+                logger.log(Level.INFO, e.getMessage());
+                exchange.sendResponseHeaders(404, -1);
+                return;
             } catch (final BufferUnderflowException | NegativeArraySizeException |
                     DataFormatException | GeneralSecurityException e) {
                 logger.log(Level.WARNING, "invalid request", e);
