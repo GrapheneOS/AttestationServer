@@ -1401,6 +1401,7 @@ class AttestationServer {
                     "SELECT subscribeKey, verifyInterval FROM Accounts WHERE userId = ?")) {
                 select.bind(1, userId);
                 if (!select.step()) {
+                    // Account doesn't exist
                     exchange.sendResponseHeaders(404, -1);
                     return;
                 }
@@ -1433,7 +1434,8 @@ class AttestationServer {
                 AttestationProtocol.verifySerialized(attestationResult, pendingChallenges, userId, subscribeKey == null);
             } catch (final MissingPairingException e) {
                 logger.log(Level.INFO, e.getMessage());
-                exchange.sendResponseHeaders(404, -1);
+                // Account exists but pairing data is missing or belongs to another account
+                exchange.sendResponseHeaders(409, -1);
                 return;
             } catch (final BufferUnderflowException | NegativeArraySizeException |
                     DataFormatException | GeneralSecurityException e) {
