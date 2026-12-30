@@ -42,6 +42,12 @@ import java.util.zip.Inflater;
 class AttestationProtocol {
     private static final Logger logger = Logger.getLogger(AttestationProtocol.class.getName());
 
+    static class MissingPairingException extends GeneralSecurityException {
+        MissingPairingException(final String message) {
+            super(message);
+        }
+    }
+
     static final int RANDOM_TOKEN_LENGTH = 32;
     private static final String SIGNATURE_ALGORITHM = "SHA256WithECDSA";
     private static final HashFunction FINGERPRINT_HASH_FUNCTION = Hashing.sha256();
@@ -865,10 +871,10 @@ class AttestationProtocol {
                         pinnedAppVariant = st.columnInt(7);
                         pinnedSecurityLevel = st.columnInt(8);
                         if (userId != st.columnLong(9)) {
-                            throw new GeneralSecurityException("wrong userId");
+                            throw new MissingPairingException("wrong userId");
                         }
                     } else {
-                        throw new GeneralSecurityException(
+                        throw new MissingPairingException(
                                 "Pairing data for this Auditee is missing. Cannot perform paired attestation.\n" +
                                 "\nEither the initial pairing was incomplete or the device is compromised.\n" +
                                 "\nIf the initial pairing was simply not completed, clear the pairing data on either the Auditee or the Auditor via the menu and try again.\n");
